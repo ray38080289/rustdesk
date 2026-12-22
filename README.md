@@ -1,3 +1,13 @@
+## RustDesk Desktop v2 · Android 17
+
+本分支以 RustDesk 1.5.5 為基礎，使用獨立套件 `com.carriez.flutter_hbb.desktop`。連線後點選右上角的螢幕圖示，分別啟用滑鼠、鍵盤與背景音訊。三項功能預設關閉。Android 仍可保留部分系統快捷鍵。
+
+![桌面模式的鍵鼠與背景音訊流程](docs/android-desktop-v2.png)
+
+[ARM64 Docker 建置說明](tools/android-arm64/README.md) · [可編輯的架構圖](docs/android-desktop-v2.drawio)
+
+---
+
 <p align="center">
   <img src="res/logo-header.svg" alt="RustDesk - Your remote desktop"><br>
   <a href="#raw-steps-to-build">Build</a> •
