@@ -103,6 +103,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   late final StreamSubscription<bool> keyboardSubscription;
   final FocusNode _mobileFocusNode = FocusNode();
   final FocusNode _physicalFocusNode = FocusNode();
+  final _desktopPanel = GlobalKey<DesktopCapturePanelState>();
   var _showEdit = false; // use soft keyboard
 
   Worker? _waylandKeyboardGateWorker;
@@ -613,7 +614,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         right: 8,
         child: SafeArea(
           child: DesktopCapturePanel(
-              ffi: gFFI, remoteFocus: _physicalFocusNode),
+              key: _desktopPanel, ffi: gFFI, remoteFocus: _physicalFocusNode),
         ),
       ),
     ]);
@@ -857,6 +858,12 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     final x = 120.0;
     final y = size.height;
     final mobileActionMenus = _getMobileActionMenus();
+    if (isAndroid && _desktopPanel.currentState != null) {
+      mobileActionMenus.insert(0, TTextMenu(
+        child: const Text('桌面模式'),
+        onPressed: () => _desktopPanel.currentState?.showPanel(),
+      ));
+    }
     final menus = toolbarControls(context, id, gFFI);
 
     final List<PopupMenuEntry<int>> more = [

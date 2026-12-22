@@ -29,7 +29,6 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
     private var panel = false
     private val pointerPrefs = activity.getSharedPreferences("desktop_pointer", 0)
     private var lastDevice: Int? = null
-    private val escape = Runnable { release("Esc") }
     private val active get() = pointer != null || keyboard
 
     init {
@@ -156,10 +155,6 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
     }
 
     fun key(e: KeyEvent) {
-        if (active && e.keyCode == KeyEvent.KEYCODE_ESCAPE) {
-            if (e.action == KeyEvent.ACTION_UP) handler.removeCallbacks(escape)
-            else if (e.repeatCount == 0) handler.postDelayed(escape, 2000)
-        }
         if (!panel || e.deviceId < 0) return
         // Report shortcut keys only. Never send typed text to diagnostics.
         val name = when (e.keyCode) {
@@ -180,7 +175,6 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
     }
 
     fun release(reason: String = "") {
-        handler.removeCallbacks(escape)
         if (!active) return
         mouse(false)
         if (keyboard) keyboard(false)

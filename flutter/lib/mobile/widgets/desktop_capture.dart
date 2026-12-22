@@ -12,10 +12,12 @@ class DesktopCapturePanel extends StatefulWidget {
       {super.key, required this.ffi, required this.remoteFocus});
 
   @override
-  State<DesktopCapturePanel> createState() => _DesktopCapturePanelState();
+  State<DesktopCapturePanel> createState() => DesktopCapturePanelState();
 }
 
-class _DesktopCapturePanelState extends State<DesktopCapturePanel> {
+class DesktopCapturePanelState extends State<DesktopCapturePanel> {
+  void showPanel() => unawaited(command('panel', true));
+
   static const channel = MethodChannel('rustdesk/desktop');
   static const buttons = {
     1: MouseButtons.left,
@@ -285,6 +287,7 @@ class _DesktopCapturePanelState extends State<DesktopCapturePanel> {
   @override
   Widget build(BuildContext context) {
     final active = mouse || keyboard;
+    if (!open && !active) return const SizedBox.shrink();
     final size = MediaQuery.sizeOf(context);
     final allowed =
         input.keyboardPerm && !input.isViewOnly && state['focus'] == true;
@@ -347,7 +350,7 @@ class _DesktopCapturePanelState extends State<DesktopCapturePanel> {
                                               (allowed && api && granted)
                                           ? (v) => command('keyboard', v)
                                           : null),
-                                  const Text('長按 Esc 兩秒，或觸控「解除捕獲」。',
+                                  const Text('可分別關閉開關，或輕觸「解除捕獲」全部釋放。',
                                       style: TextStyle(
                                           color: Colors.orangeAccent)),
                                   const Divider(),

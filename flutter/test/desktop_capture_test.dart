@@ -34,6 +34,13 @@ class _Model extends Fake with ChangeNotifier implements FfiModel {
   bool remoteAudioEnabled = true;
 }
 
+Future<void> openDesktopPanel(WidgetTester tester) async {
+  tester
+      .state<DesktopCapturePanelState>(find.byType(DesktopCapturePanel))
+      .showPanel();
+  await tester.pumpAndSettle();
+}
+
 void main() {
   test('fixed speed scales both axes and default matches v2', () {
     final motion = CapturedPointerMotion();
@@ -98,7 +105,7 @@ void main() {
               body: Stack(children: [
         DesktopCapturePanel(ffi: _Session(), remoteFocus: focus),
       ]))));
-      await tap(find.byIcon(Icons.desktop_windows_outlined));
+      await openDesktopPanel(tester);
       await tap(find.textContaining('滑鼠靈敏度'));
     }
 
@@ -157,7 +164,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap(find.byIcon(Icons.desktop_windows_outlined));
+    await openDesktopPanel(tester);
     expect(requests, isEmpty);
     final toggle = find.text('背景持續播放音訊');
     session.ffiModel.remoteAudioEnabled = false;
@@ -174,7 +181,7 @@ void main() {
     session.ffiModel.stopBackgroundAudio!();
     await tester.pumpAndSettle();
     expect(requests, [true, false]);
-    await tap(find.byIcon(Icons.desktop_windows_outlined));
+    await openDesktopPanel(tester);
     await tap(toggle);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
@@ -212,18 +219,24 @@ void main() {
       DesktopCapturePanel(ffi: session, remoteFocus: node),
     ]))));
     expect(calls, isEmpty);
-    await tester.tap(find.byIcon(Icons.desktop_windows_outlined));
-    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.desktop_windows_outlined), findsNothing);
+    await openDesktopPanel(tester);
     expect(find.textContaining('API 37'), findsOneWidget);
     await tester.tap(find.text('捕獲鍵盤與系統快捷鍵'));
     await tester.pumpAndSettle();
     expect(keyboard, isTrue);
+    await tester.tap(find.text('捕獲鍵盤與系統快捷鍵'));
+    await tester.pumpAndSettle();
+    expect(keyboard, isFalse);
+    expect(find.text('解除捕獲'), findsNothing);
+    await tester.tap(find.text('捕獲鍵盤與系統快捷鍵'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.expand_less));
     await tester.pumpAndSettle();
     await tester.tap(find.text('解除捕獲'));
     await tester.pumpAndSettle();
     expect(keyboard, isFalse);
-    expect(session.inputModel.releases, 1);
+    expect(session.inputModel.releases, 2);
     await tester.pumpWidget(const SizedBox());
     messenger.setMockMethodCallHandler(channel, null);
     node.dispose();
