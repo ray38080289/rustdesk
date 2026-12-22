@@ -115,6 +115,7 @@ class FfiModel with ChangeNotifier {
   var _inputBlocked = false;
   final _permissions = <String, bool>{};
   VoidCallback? stopBackgroundAudio;
+  VoidCallback? resumeBackgroundAudio;
   bool get remoteAudioEnabled => _permissions['audio'] != false &&
       !bind.sessionGetToggleOptionSync(
           sessionId: parent.target!.sessionId, arg: 'disable-audio');

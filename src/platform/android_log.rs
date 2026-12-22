@@ -34,6 +34,17 @@ pub extern "system" fn Java_ffi_FFI_setDocumentLogsEnabled(
     PUBLIC_LOGS_ENABLED.store(enabled != jni::sys::JNI_FALSE, Ordering::Relaxed);
 }
 
+#[no_mangle]
+pub extern "system" fn Java_ffi_FFI_logWarning(
+    mut env: jni::JNIEnv,
+    _instance: jni::objects::JObject,
+    message: jni::objects::JString,
+) {
+    if let Ok(message) = env.get_string(&message) {
+        hbb_common::log::warn!("Android: {}", message.to_string_lossy());
+    }
+}
+
 pub fn initialize() {
     static INIT: Once = Once::new();
     INIT.call_once(|| {

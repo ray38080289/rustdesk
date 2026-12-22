@@ -104,6 +104,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (hasWindowFocus()) capture?.focus(true)
         val inputPer = InputService.isOpen
         activity.runOnUiThread {
             flutterMethodChannel?.invokeMethod(
@@ -119,12 +120,11 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onPause() {
-        capture?.release()
+        capture?.focus(false)
         super.onPause()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        capture?.key(event)
         if (event.action == KeyEvent.ACTION_DOWN &&
             KeyEvent.isModifierKey(event.keyCode) && currentFocus == null) {
             // Android can drop modifier-first input when the native view has no focus.

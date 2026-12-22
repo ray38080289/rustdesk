@@ -1100,7 +1100,10 @@ Future<List<TToggleMenu>> toolbarDisplayToggle(
         onChanged: (value) {
           if (value == null) return;
           if (value) ffiModel.stopBackgroundAudio?.call();
-          bind.sessionToggleOption(sessionId: sessionId, value: option);
+          final resume = ffiModel.resumeBackgroundAudio;
+          bind.sessionToggleOption(sessionId: sessionId, value: option).then((_) {
+            if (!value) resume?.call();
+          });
         },
         child: Text(translate('Mute'))));
   }

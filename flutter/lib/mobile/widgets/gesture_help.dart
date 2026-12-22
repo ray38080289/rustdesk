@@ -42,12 +42,14 @@ class GestureHelp extends StatefulWidget {
       required this.touchMode,
       required this.onTouchModeChange,
       required this.virtualMouseMode,
+      this.physicalInput,
       this.inputModel})
       : super(key: key);
   final bool touchMode;
   final OnTouchModeChange onTouchModeChange;
   final VirtualMouseMode virtualMouseMode;
   final InputModel? inputModel;
+  final Widget? physicalInput;
 
   @override
   State<StatefulWidget> createState() =>
@@ -121,6 +123,8 @@ class _GestureHelpState extends State<GestureHelp> {
                           });
                         },
                       ),
+                      if (widget.physicalInput != null)
+                        SizedBox(width: 300, child: widget.physicalInput),
                       Transform.translate(
                         offset: const Offset(-10.0, 0.0),
                         child: Row(

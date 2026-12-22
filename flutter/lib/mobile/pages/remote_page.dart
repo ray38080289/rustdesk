@@ -103,7 +103,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   late final StreamSubscription<bool> keyboardSubscription;
   final FocusNode _mobileFocusNode = FocusNode();
   final FocusNode _physicalFocusNode = FocusNode();
-  final _desktopPanel = GlobalKey<DesktopCapturePanelState>();
+  final _capture = GlobalKey<AndroidCaptureSessionState>();
   var _showEdit = false; // use soft keyboard
 
   Worker? _waylandKeyboardGateWorker;
@@ -605,18 +605,11 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
               child: child)
           : child,
     );
-    // Keep panel taps out of the remote mouse and touch handlers.
     if (!isAndroid || !gFFI.ffiModel.pi.isSet.isTrue) return remote;
     return Stack(fit: StackFit.expand, children: [
       remote,
-      Positioned(
-        top: 6,
-        right: 8,
-        child: SafeArea(
-          child: DesktopCapturePanel(
-              key: _desktopPanel, ffi: gFFI, remoteFocus: _physicalFocusNode),
-        ),
-      ),
+      AndroidCaptureSession(
+          key: _capture, ffi: gFFI, remoteFocus: _physicalFocusNode),
     ]);
   }
 
@@ -646,7 +639,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                         icon: Icon(Icons.tv),
                         onPressed: () {
                           setState(() => _showEdit = false);
-                          showOptions(context, widget.id, gFFI.dialogManager);
+                          showOptions(context, widget.id, gFFI.dialogManager,
+                              capture: _capture.currentState);
                         },
                       )
                   ] +
@@ -678,8 +672,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                                   icon: Icon(gFFI.ffiModel.touchMode
                                       ? Icons.touch_app
                                       : Icons.mouse),
-                                  onPressed: () => setState(
-                                      () => _showGestureHelp = !_showGestureHelp),
+                                  onPressed: () {
+                                    setState(() => _showGestureHelp = !_showGestureHelp);
+                                  },
                                 ),
                             ]) +
                   (isWeb
@@ -858,12 +853,6 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     final x = 120.0;
     final y = size.height;
     final mobileActionMenus = _getMobileActionMenus();
-    if (isAndroid && _desktopPanel.currentState != null) {
-      mobileActionMenus.insert(0, TTextMenu(
-        child: const Text('桌面模式'),
-        onPressed: () => _desktopPanel.currentState?.showPanel(),
-      ));
-    }
     final menus = toolbarControls(context, id, gFFI);
 
     final List<PopupMenuEntry<int>> more = [
@@ -992,6 +981,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
             controller: ScrollController(),
             padding: EdgeInsets.symmetric(vertical: 10),
             child: GestureHelp(
+              physicalInput: _capture.currentState?.inputSettings(),
               touchMode: gFFI.ffiModel.touchMode,
               onTouchModeChange: (t) {
                 gFFI.ffiModel.toggleTouchMode();
@@ -1322,7 +1312,8 @@ class CursorPaint extends StatelessWidget {
 }
 
 void showOptions(
-    BuildContext context, String id, OverlayDialogManager dialogManager) async {
+    BuildContext context, String id, OverlayDialogManager dialogManager,
+    {AndroidCaptureSessionState? capture}) async {
   var displays = <Widget>[];
   final pi = gFFI.ffiModel.pi;
   final image = gFFI.ffiModel.getConnectionImageText();
@@ -1485,6 +1476,13 @@ void showOptions(
                 : null,
             title: e.value.child)))
         .toList();
+    final muteIndex = displayToggles.indexWhere(
+        (item) => item.actionId == kShortcutActionToggleMute);
+    if (capture != null && capture.mounted && muteIndex >= 0) {
+      final muted = rxToggleValues[muteIndex];
+      displayTogglesList.insert(muteIndex + 1,
+          Obx(() => capture.audioOption(muted: muted.value)));
+    }
     final toggles = [
       ...cursorTogglesList,
       if (cursorToggles.isNotEmpty) const Divider(color: MyTheme.border),

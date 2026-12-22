@@ -1,5 +1,6 @@
 package com.carriez.flutter_hbb
 
+import ffi.FFI
 import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -25,12 +26,20 @@ class RemotePlaybackService : Service() {
         private var error = ""
         var changed: (() -> Unit)? = null
 
+        private fun preferences(context: Context) =
+            context.getSharedPreferences("desktop_pointer", Context.MODE_PRIVATE)
+
+        fun remember(context: Context, enabled: Boolean) {
+            preferences(context).edit().putBoolean("backgroundAudio", enabled).apply()
+        }
+
         fun state(context: Context): Map<String, Any> {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val visible = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
                 (Build.VERSION.SDK_INT < 26 ||
                     manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
-            return mapOf("running" to running, "pending" to (requested && !running),
+            return mapOf("enabled" to preferences(context).getBoolean("backgroundAudio", false),
+                "running" to running, "pending" to (requested && !running),
                 "error" to error, "notifications" to visible)
         }
 
@@ -53,7 +62,8 @@ class RemotePlaybackService : Service() {
                 else activity.startService(intent)
             } catch (e: RuntimeException) {
                 requested = false
-                error = "無法啟動：${e.javaClass.simpleName}"
+                FFI.logWarning("Background audio start failed: ${e.javaClass.simpleName}")
+                error = "無法啟動背景音訊"
             }
         }
     }
@@ -61,6 +71,7 @@ class RemotePlaybackService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == STOP) remember(this, false)
         if (intent?.action == STOP || !requested) {
             requested = false
             stopSelf()
@@ -91,7 +102,8 @@ class RemotePlaybackService : Service() {
             running = true
         } catch (e: RuntimeException) {
             requested = false
-            error = "前景服務啟動失敗：${e.javaClass.simpleName}"
+            FFI.logWarning("Audio foreground service failed: ${e.javaClass.simpleName}")
+            error = "前景服務啟動失敗"
             stopSelf()
         }
         changed?.invoke()

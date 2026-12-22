@@ -3,7 +3,7 @@ package com.carriez.flutter_hbb
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.view.KeyEvent
+import ffi.FFI
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -26,9 +26,7 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
     private var acquired = false
     private var attempts = 0
     private var notice = ""
-    private var panel = false
     private val pointerPrefs = activity.getSharedPreferences("desktop_pointer", 0)
-    private var lastDevice: Int? = null
     private val active get() = pointer != null || keyboard
 
     init {
@@ -37,7 +35,10 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
         }
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
-                "audio" -> {
+                "audio", "audioPreference" -> {
+                    if (call.method == "audioPreference") {
+                        RemotePlaybackService.remember(activity, call.arguments == true)
+                    }
                     RemotePlaybackService.set(activity, call.arguments == true)
                     result.success(RemotePlaybackService.state(activity))
                     return@setMethodCallHandler
@@ -51,9 +52,14 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
                     result.success(null)
                     return@setMethodCallHandler
                 }
-                "panel" -> {
-                    panel = call.arguments == true
-                    lastDevice = null
+                "state" -> Unit
+                "captureSettings" -> {
+                    pointerPrefs.edit()
+                        .putBoolean("captureMouse", call.argument<Boolean>("mouse") == true)
+                        .putBoolean("captureKeyboard", call.argument<Boolean>("keyboard") == true)
+                        .apply()
+                    result.success(null)
+                    return@setMethodCallHandler
                 }
                 "release" -> release()
                 "mouse" -> mouse(call.arguments == true)
@@ -65,6 +71,8 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
     }
 
     private fun state() = mapOf(
+        "captureMouse" to pointerPrefs.getBoolean("captureMouse", false),
+        "captureKeyboard" to pointerPrefs.getBoolean("captureKeyboard", false),
         "speed" to pointerPrefs.getFloat("speed", 1f).toDouble(),
         "accelerate" to pointerPrefs.getBoolean("accelerate", false),
         "sdk" to Build.VERSION.SDK_INT, "focus" to activity.hasWindowFocus(),
@@ -84,9 +92,13 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
             set.invoke(attrs, enable)
             activity.window.attributes = attrs
             keyboard = getter?.invoke(activity.window.attributes) == true
-            if (keyboard != enable) notice = "系統未接受鍵盤設定"
+            if (keyboard != enable) {
+                notice = "系統未接受鍵盤設定"
+                FFI.logWarning("Keyboard capture change rejected (enable=$enable)")
+            }
         } catch (e: Exception) {
-            notice = (e.cause ?: e).javaClass.simpleName
+            FFI.logWarning("Keyboard capture failed: ${(e.cause ?: e).javaClass.simpleName}")
+            notice = "無法變更鍵盤捕獲"
         }
     }
 
@@ -100,6 +112,7 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
                     channel.invokeMethod("state", state())
                 }
             } else if (acquired || ++attempts >= 10) {
+                if (!acquired) FFI.logWarning("Pointer capture timed out")
                 release("滑鼠捕獲已取消或未獲系統允許")
                 return
             }
@@ -121,11 +134,11 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
         if (!enable) return
         val view = activity.findViewById<FlutterView>(FlutterActivity.FLUTTER_VIEW_ID)
         if (!activity.hasWindowFocus() || view == null || !view.requestFocus()) {
+            FFI.logWarning("Pointer capture failed to focus the remote view")
             notice = "無法聚焦遠端視窗"
             return
         }
         pointer = view
-        lastDevice = null
         view.setOnCapturedPointerListener { _, e ->
             var dx = 0f
             var dy = 0f
@@ -141,10 +154,6 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
                 }
             }
             val buttons = if (e.actionMasked == MotionEvent.ACTION_CANCEL) 0 else e.buttonState
-            if (panel && lastDevice != e.deviceId) {
-                lastDevice = e.deviceId
-                channel.invokeMethod("pointerDevice", e.device?.name ?: "裝置 #${e.deviceId}")
-            }
             channel.invokeMethod("pointer", listOf(dx, dy, buttons,
                 e.getAxisValue(MotionEvent.AXIS_VSCROLL), e.getAxisValue(MotionEvent.AXIS_HSCROLL),
                 e.eventTime, e.deviceId))
@@ -154,24 +163,9 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
         handler.post(check)
     }
 
-    fun key(e: KeyEvent) {
-        if (!panel || e.deviceId < 0) return
-        // Report shortcut keys only. Never send typed text to diagnostics.
-        val name = when (e.keyCode) {
-            KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_F4,
-            KeyEvent.KEYCODE_META_LEFT, KeyEvent.KEYCODE_META_RIGHT,
-            KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT,
-            KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT,
-            KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT -> KeyEvent.keyCodeToString(e.keyCode)
-            else -> if (e.isMetaPressed) KeyEvent.keyCodeToString(e.keyCode) else return
-        }
-        val action = if (e.action == KeyEvent.ACTION_UP) "UP" else "DOWN"
-        channel.invokeMethod("key", "$name $action · scan ${e.scanCode} · repeat ${e.repeatCount}")
-    }
-
     fun focus(focused: Boolean) {
         if (!focused) release()
-        if (panel) channel.invokeMethod("state", state())
+        channel.invokeMethod("windowFocus", state() + ("focus" to focused))
     }
 
     fun release(reason: String = "") {
