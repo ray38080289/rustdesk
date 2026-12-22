@@ -1099,6 +1099,7 @@ Future<List<TToggleMenu>> toolbarDisplayToggle(
         actionId: kShortcutActionToggleMute,
         onChanged: (value) {
           if (value == null) return;
+          if (value) ffiModel.stopBackgroundAudio?.call();
           bind.sessionToggleOption(sessionId: sessionId, value: option);
         },
         child: Text(translate('Mute'))));

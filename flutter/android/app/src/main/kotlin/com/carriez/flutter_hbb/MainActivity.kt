@@ -54,6 +54,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private val channelTag = "mChannel"
+    private var capture: DesktopCapture? = null
     private val logTag = "mMainActivity"
     private var mainService: MainService? = null
     private sealed class PendingPicker {
@@ -81,6 +82,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        capture = DesktopCapture(this, MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "rustdesk/desktop"))
         if (MainService.isReady) {
             Intent(activity, MainService::class.java).also {
                 bindService(it, serviceConnection, Context.BIND_AUTO_CREATE)
@@ -111,7 +113,18 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        capture?.focus(hasFocus)
+    }
+
+    override fun onPause() {
+        capture?.release()
+        super.onPause()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        capture?.key(event)
         if (event.action == KeyEvent.ACTION_DOWN &&
             KeyEvent.isModifierKey(event.keyCode) && currentFocus == null) {
             // Android can drop modifier-first input when the native view has no focus.
@@ -254,6 +267,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        capture?.dispose()
+        capture = null
         documentPicker.close()
         Log.e(logTag, "onDestroy")
         // The process can outlive the UI whenever something keeps it alive:

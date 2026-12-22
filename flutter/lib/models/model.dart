@@ -114,6 +114,10 @@ class FfiModel with ChangeNotifier {
 
   var _inputBlocked = false;
   final _permissions = <String, bool>{};
+  VoidCallback? stopBackgroundAudio;
+  bool get remoteAudioEnabled => _permissions['audio'] != false &&
+      !bind.sessionGetToggleOptionSync(
+          sessionId: parent.target!.sessionId, arg: 'disable-audio');
   bool? _secure;
   bool? _direct;
   bool _touchMode = false;
@@ -225,6 +229,7 @@ class FfiModel with ChangeNotifier {
       if (k == 'name' || k.isEmpty) return;
       _permissions[k] = v == 'true';
     });
+    if (_permissions['audio'] == false) stopBackgroundAudio?.call();
     // Only inited at remote page
     if (parent.target?.connType == ConnType.defaultConn) {
       KeyboardEnabledState.find(id).value = _permissions['keyboard'] != false;
@@ -235,6 +240,7 @@ class FfiModel with ChangeNotifier {
     final hasKeyboardPerm = _permissions['keyboard'] != false;
     if (hadKeyboardPerm && !hasKeyboardPerm) {
       final inputModel = parent.target?.inputModel;
+      inputModel?.releaseAndroidCapture?.call();
       if (inputModel != null && inputModel.relativeMouseMode.value) {
         inputModel.setRelativeMouseMode(false);
         showToast(translate('rel-mouse-permission-lost-tip'));
@@ -334,6 +340,7 @@ class FfiModel with ChangeNotifier {
       if (name == 'msgbox') {
         handleMsgBox(evt, sessionId, peerId);
       } else if (name == 'close_connection') {
+        stopBackgroundAudio?.call();
         closeConnection(id: peerId);
       } else if (name == 'toast') {
         handleToast(evt, sessionId, peerId);
@@ -895,6 +902,12 @@ class FfiModel with ChangeNotifier {
     final text = evt['text'];
     final link = evt['link'];
 
+    if (title == 'Connection Error' ||
+        type == 'restarting' ||
+        type == 'restarting-show' ||
+        type == 'error') {
+      stopBackgroundAudio?.call();
+    }
     // The peer-gone detector reconnects under `restarting-show` rather than an error title, so
     // it needs naming here too. By its own title, not the type: an explicitly restarted remote
     // device reaches the same type from a path this change does not touch.
@@ -913,6 +926,7 @@ class FfiModel with ChangeNotifier {
         type == 'error' ||
         type == 'restarting' ||
         (type is String && type.contains('error'))) {
+      parent.target?.inputModel.releaseAndroidCapture?.call();
       parent.target?.inputModel.setRelativeMouseMode(false);
     }
 
@@ -1119,6 +1133,8 @@ class FfiModel with ChangeNotifier {
   void reconnect(OverlayDialogManager dialogManager, SessionID sessionId,
       bool forceRelay) {
     // Disable relative mouse mode before reconnecting to ensure cursor is released.
+    stopBackgroundAudio?.call();
+    parent.target?.inputModel.releaseAndroidCapture?.call();
     parent.target?.inputModel.setRelativeMouseMode(false);
     _cancelPendingMonitorRestore();
     bind.sessionReconnect(sessionId: sessionId, forceRelay: forceRelay);
@@ -4388,6 +4404,7 @@ class FFI {
 
   /// Close the remote session.
   Future<void> close({bool closeSession = true}) async {
+    ffiModel.stopBackgroundAudio?.call();
     closed = true;
     if (isWeb) {
       platformFFI.clearVideoFrameCallback();

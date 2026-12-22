@@ -25,6 +25,7 @@ import '../../models/shortcut_model.dart';
 import '../../utils/image.dart';
 import '../widgets/dialog.dart';
 import '../widgets/custom_scale_widget.dart';
+import '../widgets/desktop_capture.dart';
 
 final initText = '1' * 1024;
 
@@ -186,6 +187,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   @override
   Future<void> dispose() async {
+    gFFI.ffiModel.stopBackgroundAudio?.call();
+    inputModel.releaseAndroidCapture?.call();
     HardwareKeyboard.instance.removeHandler(_handleLocalKeyEvent);
     WidgetsBinding.instance.removeObserver(this);
     // Close the session up-front. `gFFI.close()` below only calls `sessionClose`
@@ -589,7 +592,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   Widget getRawPointerAndKeyBody(Widget child) {
     final ffiModel = Provider.of<FfiModel>(context);
-    return RawPointerMouseRegion(
+    final remote = RawPointerMouseRegion(
       cursor: ffiModel.keyboard ? SystemMouseCursors.none : MouseCursor.defer,
       inputModel: inputModel,
       // Disable RawKeyFocusScope before the connecting is established.
@@ -601,6 +604,19 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
               child: child)
           : child,
     );
+    // Keep panel taps out of the remote mouse and touch handlers.
+    if (!isAndroid || !gFFI.ffiModel.pi.isSet.isTrue) return remote;
+    return Stack(fit: StackFit.expand, children: [
+      remote,
+      Positioned(
+        top: 6,
+        right: 8,
+        child: SafeArea(
+          child: DesktopCapturePanel(
+              ffi: gFFI, remoteFocus: _physicalFocusNode),
+        ),
+      ),
+    ]);
   }
 
   Widget getBottomAppBar() {

@@ -468,6 +468,7 @@ class InputModel {
   late final RelativeMouseModel _relativeMouse;
   // Callback to cancel external throttle timer when relative mouse mode is disabled.
   VoidCallback? onRelativeMouseModeDisabled;
+  VoidCallback? releaseAndroidCapture;
   // Disposer for the relativeMouseMode observer (to prevent memory leaks).
   Worker? _relativeMouseModeDisposer;
 
@@ -1498,6 +1499,18 @@ class InputModel {
     await bind.sessionSendMouse(
         sessionId: sessionId,
         msg: json.encode(modify({'type': type, 'buttons': button.value})));
+  }
+
+  // Release captured buttons even if control permission has just been revoked.
+  void releaseCapturedButton(MouseButtons button) {
+    _sendMouseUnchecked('up', button);
+  }
+
+  void capturedWheel(int x, int y) {
+    if (!keyboardPerm || isViewOnly || isViewCamera) return;
+    bind.sessionSendMouse(
+        sessionId: sessionId,
+        msg: json.encode(modify({'type': 'wheel', 'x': '$x', 'y': '$y'})));
   }
 
   /// Send mouse press event.
