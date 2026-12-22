@@ -12,13 +12,18 @@
 | [鍵盤捕獲](https://developer.android.com/reference/android/view/WindowManager.LayoutParams#setKeyboardCaptureEnabled(boolean)) | 公開介面自 36.1 提供。執行時反射檢查 getter 和 setter，避免在 36.0 直接引用。缺少 API 或權限時停用開關。 | 不同 OEM、輸入法、保留快捷鍵、Esc 長按、視窗失焦後的修飾鍵釋放。 |
 | [背景音訊](https://developer.android.com/about/versions/17/changes/bg-audio) | 獨立 mediaPlayback 服務，由使用者在前景啟用。既有 MediaProjection 服務類型不變。 | 不同 Android 版本、拒絕通知、停止通知、斷線、重連及音訊焦點中斷。 |
 
-使用者已在 Lenovo TB375FC、DerpFest 17 驗證前一版背景音訊及 v3 指標調整。新版選單入口與 Esc 行為仍需實機回歸。上游三筆新提交未改動 Android 工具鏈，CI 變更涉及草稿 PR 和取消重複執行。沒有文字衝突不代表已通過執行測試。
+### v6 驗證範圍
 
-## 建議送審順序
+使用者已回報在 Lenovo TB375FC（DerpFest Android 17）測試 v6。ARM64 Docker 建置和 27 項自動化測試通過，涵蓋個別取消勾選、系統 UI 切換、跨連線偏好、靜音與斷線。其他 ROM、Android 版本與輸入裝置尚待驗證。操作圖用來說明功能，正式 PR 仍需實機錄影或截圖。
 
-1. 先在未修改的 master 重現最小化後被靜音，再獨立討論背景播放的預期行為、通知與停止條件。如果上游視為新功能，先取得同意。
-2. 在[既有系統鍵討論](https://github.com/rustdesk/rustdesk/discussions/15635)說明平台支援、預設停用、退出方式與裝置測試矩陣。鍵盤與滑鼠分開提案，先確認維護者希望沿用哪個選單。
-3. 靈敏度與加速度等滑鼠捕獲方案確定後再送。保留上游套件 ID、版本、Deep Link、簽章流程和 README，移除本分支專用建置工具及診斷介面，將新增字串接入既有翻譯系統。
+## 分開提案的範圍
+
+1. **背景音訊**。針對 [Android 17 背景音訊限制](https://developer.android.com/about/versions/17/changes/bg-audio)，討論播放服務、靜音、通知與斷線。這與 [iOS 保持連線的需求](https://github.com/rustdesk/rustdesk/discussions/13019)屬於不同平台與生命週期。
+2. **外接滑鼠捕獲**。先與 [PR #17366](https://github.com/rustdesk/rustdesk/pull/17366) 協調，避免重複實作。相關案例包括 [DeX 全螢幕頂欄](https://github.com/rustdesk/rustdesk/discussions/13309)、[鍵盤保護套的觸控板事件](https://github.com/rustdesk/rustdesk/issues/17320)與[既有捕獲嘗試](https://github.com/rustdesk/rustdesk/pull/17342)。這些情況需要各自重現。
+3. **實體鍵盤與快捷鍵**。沿用[系統按鍵討論 #15635](https://github.com/rustdesk/rustdesk/discussions/15635)，參照 [#8317](https://github.com/rustdesk/rustdesk/discussions/8317) 和 [#10676](https://github.com/rustdesk/rustdesk/discussions/10676) 的 Alt+Tab 案例。保留系統能力與權限檢查。
+4. **靈敏度與動態加速度**。等滑鼠捕獲方向確定後獨立處理。參照 [#14201](https://github.com/rustdesk/rustdesk/discussions/14201)、[#17456](https://github.com/rustdesk/rustdesk/discussions/17456) 和 [#5845](https://github.com/rustdesk/rustdesk/discussions/5845)。v6 只縮放已捕獲的實體指標位移，不會修改觸控手勢。
+
+上游版本應沿用原套件 ID、版本、Deep Link、簽章與 README，排除本分支專用工具，將介面字串接入既有翻譯系統。
 
 [貢獻指南](https://github.com/rustdesk/rustdesk/blob/master/docs/CONTRIBUTING.md)與[功能審批政策](https://github.com/rustdesk/rustdesk/discussions/17223)要求先討論再實作新功能。這個 Fork 已有原型，提案時應明說，不能宣稱事前核准。[PR 範本](https://github.com/rustdesk/rustdesk/blob/master/.github/pull_request_template.md)還要求端對端證據、UI 影像、回歸範圍及不同供應商模型的交叉審查。正式提交前另需確認 DCO 簽署。
 
