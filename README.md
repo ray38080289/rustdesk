@@ -1,10 +1,20 @@
-## RustDesk Desktop v2 · Android 17
+## RustDesk Desktop v3 · Android 17
 
-本分支以 RustDesk 1.5.5 為基礎，使用獨立套件 `com.carriez.flutter_hbb.desktop`。連線後點選右上角的螢幕圖示，分別啟用滑鼠、鍵盤與背景音訊。三項功能預設關閉。Android 仍可保留部分系統快捷鍵。
+這是以 RustDesk 1.5.5 為基礎的 Android ARM64 客製版。套件 `com.carriez.flutter_hbb.desktop` 可與官方版共存。連線後從**底部工具列 → ⋮ → 桌面模式**開啟設定。未捕獲且面板收合時，右上角不會遮住遠端畫面。
 
-![桌面模式的鍵鼠與背景音訊流程](docs/android-desktop-v2.png)
+![從桌面模式調整滑鼠、轉送按鍵和管理背景音訊](docs/android-desktop-v3.png)
 
-[ARM64 Docker 建置說明](tools/android-arm64/README.md) · [可編輯的架構圖](docs/android-desktop-v2.drawio)
+| 功能 | 操作方式 |
+| --- | --- |
+| 滑鼠與 TrackPoint | 啟用「捕獲滑鼠」，展開「滑鼠靈敏度」。可調 0.25× 至 5×，預設 1×。動態加速度預設關閉，開啟後最高為基礎倍率的兩倍。所有捕獲裝置共用同一份設定。 |
+| 鍵盤與快捷鍵 | 啟用「捕獲鍵盤與系統快捷鍵」。長按 Esc 不再解除捕獲，按鍵沿用遠端輸入流程。Android 仍可能保留部分快捷鍵。 |
+| 解除捕獲 | 在面板分別關閉滑鼠或鍵盤，或輕觸右上角「解除捕獲」一次釋放兩者。視窗失焦也會釋放，返回時需手動開啟。 |
+| 背景音訊 | 在視窗可見且未靜音時開啟「背景持續播放音訊」。最小化後繼續播放，可透過通知停止。靜音、斷線或離開遠端頁面時停止服務。 |
+| 診斷 | 顯示 Android 收到的快捷鍵、輸入裝置、原始與游標位移、速度及即時倍率。游標位移由客戶端計算，未讀取遠端作業系統的實際游標位置。 |
+
+鍵鼠捕獲與背景音訊預設關閉。只有滑鼠倍率及加速偏好會跨連線保存。使用 TrackPoint 時可先試 2×，再依需要開啟加速。
+
+[ARM64 Docker 建置](tools/android-arm64/README.md) · [相容性與上游提案評估](docs/android-desktop-upstream.md) · [可編輯的架構圖](docs/android-desktop-v3.drawio)
 
 ---
 

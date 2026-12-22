@@ -1,4 +1,4 @@
-# RustDesk Desktop v2 for Android ARM64
+# RustDesk Desktop v3 for Android ARM64
 
 Use a Linux x86-64 host with Docker. Run one build at a time. The container
 compiles the dedicated checkout in `src/`. Make subsequent edits there.
@@ -7,7 +7,7 @@ Start in an empty directory. The branch is based on upstream commit
 `2bb79522c04a0b34952f7a86812be60884b824cf`.
 
 ```bash
-git clone --branch android17-desktop-v2 --recursive https://github.com/ray38080289/rustdesk.git src
+git clone --branch android17-desktop-v3 --recursive https://github.com/ray38080289/rustdesk.git src
 cp src/tools/android-arm64/{Dockerfile,run.sh,build.sh} .
 bash run.sh full
 ```
