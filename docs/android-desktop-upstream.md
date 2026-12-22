@@ -19,12 +19,16 @@
 ## 分開提案的範圍
 
 1. **背景音訊**。針對 [Android 17 背景音訊限制](https://developer.android.com/about/versions/17/changes/bg-audio)，討論播放服務、靜音、通知與斷線。這與 [iOS 保持連線的需求](https://github.com/rustdesk/rustdesk/discussions/13019)屬於不同平台與生命週期。
-2. **外接滑鼠捕獲**。先與 [PR #17366](https://github.com/rustdesk/rustdesk/pull/17366) 協調，避免重複實作。相關案例包括 [DeX 全螢幕頂欄](https://github.com/rustdesk/rustdesk/discussions/13309)、[鍵盤保護套的觸控板事件](https://github.com/rustdesk/rustdesk/issues/17320)與[既有捕獲嘗試](https://github.com/rustdesk/rustdesk/pull/17342)。這些情況需要各自重現。
-3. **實體鍵盤與快捷鍵**。沿用[系統按鍵討論 #15635](https://github.com/rustdesk/rustdesk/discussions/15635)，參照 [#8317](https://github.com/rustdesk/rustdesk/discussions/8317) 和 [#10676](https://github.com/rustdesk/rustdesk/discussions/10676) 的 Alt+Tab 案例。保留系統能力與權限檢查。
-4. **靈敏度與動態加速度**。等滑鼠捕獲方向確定後獨立處理。參照 [#14201](https://github.com/rustdesk/rustdesk/discussions/14201)、[#17456](https://github.com/rustdesk/rustdesk/discussions/17456) 和 [#5845](https://github.com/rustdesk/rustdesk/discussions/5845)。v6 只縮放已捕獲的實體指標位移，不會修改觸控手勢。
+2. **外接滑鼠捕獲**。[PR #17366](https://github.com/rustdesk/rustdesk/pull/17366) 已處理原生指標捕獲、系統游標與相對滑鼠模式，本分支不另送相同功能。相關案例包括 [DeX 全螢幕頂欄](https://github.com/rustdesk/rustdesk/discussions/13309)、[鍵盤保護套的觸控板事件](https://github.com/rustdesk/rustdesk/issues/17320)與[既有捕獲嘗試](https://github.com/rustdesk/rustdesk/pull/17342)。這些情況需要各自重現。
+3. **實體鍵盤與快捷鍵**。依[維護者在 #11604 的指示](https://github.com/rustdesk/rustdesk/discussions/11604#discussioncomment-12987120)，將實體鍵盤案例補充至 [#11333](https://github.com/rustdesk/rustdesk/discussions/11333)。舊版 Android 的虛擬 Win 鍵是另一條輸入路徑。另見 [#15635](https://github.com/rustdesk/rustdesk/discussions/15635)、 [#8317](https://github.com/rustdesk/rustdesk/discussions/8317) 和 [#10676](https://github.com/rustdesk/rustdesk/discussions/10676) 的 Alt+Tab 案例。保留系統能力與權限檢查。
+4. **靈敏度與動態加速度**。已有相關需求，暫不另開提案。參照 [#14201](https://github.com/rustdesk/rustdesk/discussions/14201)、[#17456](https://github.com/rustdesk/rustdesk/discussions/17456) 和 [#5845](https://github.com/rustdesk/rustdesk/discussions/5845)。v6 只縮放已捕獲的實體指標位移，不會修改觸控手勢。
 
 上游版本應沿用原套件 ID、版本、Deep Link、簽章與 README，排除本分支專用工具，將介面字串接入既有翻譯系統。
 
 [貢獻指南](https://github.com/rustdesk/rustdesk/blob/master/docs/CONTRIBUTING.md)與[功能審批政策](https://github.com/rustdesk/rustdesk/discussions/17223)要求先討論再實作新功能。這個 Fork 已有原型，提案時應明說，不能宣稱事前核准。[PR 範本](https://github.com/rustdesk/rustdesk/blob/master/.github/pull_request_template.md)還要求端對端證據、UI 影像、回歸範圍及不同供應商模型的交叉審查。正式提交前另需確認 DCO 簽署。
 
 [PR #17667 的維護者回覆](https://github.com/rustdesk/rustdesk/pull/17667#issuecomment-7775002954)指出，單一平板驗證不足以支持影響全部 Android 裝置的鍵盤改動。[PR #17061](https://github.com/rustdesk/rustdesk/pull/17061)則是已合併的 Android 輸入權限修正。這些案例支持縮小改動範圍，無法推算本功能的合併機率。
+
+## AI 協作與審查
+
+本分支的程式、測試與文件由 OpenAI Codex 協助製作。這項揭露與上游要求的獨立交叉審查分開記錄。送功能 PR 時，應依[上游範本](https://github.com/rustdesk/rustdesk/blob/master/.github/pull_request_template.md#ai-cross-review)提供兩家不同供應商的最新旗艦模型以高推理強度審閱同一份變更。排除撰碼模型和自動審查機器人，列出確切版本、推理強度、各自完整輸出及每項意見的處理理由。本分支尚未完成這項審查。
