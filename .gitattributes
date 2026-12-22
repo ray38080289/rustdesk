@@ -1,1 +1,3 @@
 * text=auto
+tools/android-arm64/*.sh text eol=lf
+tools/android-arm64/Dockerfile text eol=lf

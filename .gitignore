@@ -58,6 +58,11 @@ libsciter.dylib
 flutter/web/
 # libdrmtap is cloned at build time by build.py (not a submodule)
 /third_party/libdrmtap/
+/artifacts/android-arm64/
+/tools/android-arm64/cache/
+/tools/android-arm64/out/
+/tools/android-arm64/logs/
+/tools/android-arm64/src/
 # Local git worktrees
 .worktrees/
 flutter/*.sh
