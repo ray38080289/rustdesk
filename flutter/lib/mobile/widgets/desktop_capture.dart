@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../models/input_model.dart';
+import '../../models/captured_pointer_motion.dart';
 import '../../models/model.dart';
 
 class DesktopCapturePanel extends StatefulWidget {
@@ -32,6 +33,11 @@ class _DesktopCapturePanelState extends State<DesktopCapturePanel> {
   int pressed = 0;
   double vx = 0, vy = 0;
   String key = '—', movement = '—';
+  final motion = CapturedPointerMotion();
+  bool loaded = false;
+  String device = '等待滑鼠移動';
+  String report = '—';
+  String saveError = '';
   Timer? refresh;
 
   @override
@@ -80,6 +86,7 @@ class _DesktopCapturePanelState extends State<DesktopCapturePanel> {
   }
 
   void clearButtons() {
+    motion.reset();
     buttons.forEach((bit, button) {
       if ((pressed & bit) != 0) input.releaseCapturedButton(button);
     });
@@ -100,6 +107,11 @@ class _DesktopCapturePanelState extends State<DesktopCapturePanel> {
     if (value['audio'] is Map) updateAudio(value['audio']);
     setState(() {
       state = value;
+      if (!loaded) {
+        motion.speed = (value['speed'] as num? ?? 1).toDouble().clamp(.25, 5.0);
+        motion.accelerate = value['accelerate'] == true;
+        loaded = true;
+      }
       mouse = state['mouse'] == true || state['pending'] == true;
       keyboard = state['keyboard'] == true;
     });
@@ -110,6 +122,8 @@ class _DesktopCapturePanelState extends State<DesktopCapturePanel> {
       setState(() {
         open = enabled;
         key = movement = '—';
+        report = '—';
+        device = '等待滑鼠移動';
       });
     } else if (enabled) {
       if (!input.keyboardPerm || input.isViewOnly) return;
@@ -143,6 +157,8 @@ class _DesktopCapturePanelState extends State<DesktopCapturePanel> {
       update(call.arguments as Map);
     } else if (call.method == 'key' && open) {
       setState(() => key = call.arguments as String);
+    } else if (call.method == 'pointerDevice' && open) {
+      device = call.arguments as String;
     } else if (call.method == 'pointer' && mouse) {
       if (!input.keyboardPerm ||
           input.isViewOnly ||
@@ -153,8 +169,16 @@ class _DesktopCapturePanelState extends State<DesktopCapturePanel> {
       final a = (call.arguments as List).cast<num>();
       final delta = Offset(a[0].toDouble(), a[1].toDouble());
       if (delta != Offset.zero) {
-        widget.ffi.cursorModel.updatePan(
-            delta / MediaQuery.devicePixelRatioOf(context), Offset.zero, false);
+        final scaled = motion.apply(delta, a[5].toInt(), a[6].toInt());
+        final cursor = widget.ffi.cursorModel;
+        final before = Offset(cursor.x, cursor.y);
+        cursor.updatePan(scaled / MediaQuery.devicePixelRatioOf(context),
+            Offset.zero, false);
+        if (open) {
+          final output = Offset(cursor.x, cursor.y) - before;
+          report = '原始 Δ ${pair(delta)}   →   游標 Δ ${pair(output)}\n'
+              '速度 ${motion.velocity.round()} 單位/秒   ·   實際倍率 ${motion.gain.toStringAsFixed(2)}×';
+        }
       }
       final next = a[2].toInt();
       buttons.forEach((bit, button) {
@@ -171,7 +195,7 @@ class _DesktopCapturePanelState extends State<DesktopCapturePanel> {
         vy -= vy.truncate();
       }
       if (open) {
-        movement = 'Δ ${a[0]}, ${a[1]}   按鍵 $pressed   滾輪 ${a[3]}';
+        movement = '按鍵 $pressed   ·   滾輪 ${a[3]}';
         refresh ??= Timer(const Duration(milliseconds: 100), () {
           refresh = null;
           if (mounted) setState(() {});
@@ -192,6 +216,70 @@ class _DesktopCapturePanelState extends State<DesktopCapturePanel> {
     channel.invokeMethod('panel', false);
     channel.setMethodCallHandler(null);
     super.dispose();
+  }
+
+  String pair(Offset d) =>
+      '(${d.dx.toStringAsFixed(1)}, ${d.dy.toStringAsFixed(1)})';
+
+  Future<void> saveMotion() async {
+    try {
+      await channel.invokeMethod('pointerSettings',
+          {'speed': motion.speed, 'accelerate': motion.accelerate});
+      if (mounted && saveError.isNotEmpty) setState(() => saveError = '');
+    } on PlatformException {
+      if (mounted) setState(() => saveError = '設定未儲存，僅本次生效');
+    }
+  }
+
+  void tune(double speed, bool accelerate, {bool save = true}) {
+    setState(() {
+      motion.speed = speed;
+      motion.accelerate = accelerate;
+      motion.reset();
+      report = '—';
+    });
+    if (save) unawaited(saveMotion());
+  }
+
+  Widget motionControls() {
+    final label = '${motion.speed.toStringAsFixed(2)}×';
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      title: Text('滑鼠靈敏度   $label', style: const TextStyle(fontSize: 14)),
+      children: [
+        Slider(
+          min: .25,
+          max: 5,
+          divisions: 19,
+          value: motion.speed,
+          label: label,
+          onChanged: (v) => tune(v, motion.accelerate, save: false),
+          onChangeEnd: (_) => saveMotion(),
+        ),
+        Wrap(spacing: 4, children: [
+          for (final value in [1, 2, 3, 4])
+            OutlinedButton(
+                style:
+                    OutlinedButton.styleFrom(minimumSize: const Size(48, 36)),
+                onPressed: () => tune(value.toDouble(), motion.accelerate),
+                child: Text('$value×')),
+        ]),
+        SwitchListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: const Text('動態加速度'),
+          subtitle: Text('快移時最高 ${(motion.speed * 2).toStringAsFixed(2)}×'),
+          value: motion.accelerate,
+          onChanged: (v) => tune(motion.speed, v),
+        ),
+        Row(children: [
+          const Expanded(child: Text('捕獲時生效 · 自動儲存')),
+          TextButton(
+              onPressed: () => tune(1, false), child: const Text('恢復預設')),
+        ]),
+        if (saveError.isNotEmpty) Text(saveError),
+      ],
+    );
   }
 
   @override
@@ -249,6 +337,7 @@ class _DesktopCapturePanelState extends State<DesktopCapturePanel> {
                                                   (state['sdk'] ?? 0) >= 26)
                                           ? (v) => command('mouse', v)
                                           : null),
+                                  motionControls(),
                                   SwitchListTile(
                                       contentPadding: EdgeInsets.zero,
                                       dense: true,
@@ -297,6 +386,12 @@ class _DesktopCapturePanelState extends State<DesktopCapturePanel> {
                                       style: TextStyle(
                                           color: Colors.lightBlueAccent)),
                                   Text(key),
+                                  const Divider(),
+                                  const Text('滑鼠診斷',
+                                      style: TextStyle(
+                                          color: Colors.lightBlueAccent)),
+                                  Text(device),
+                                  Text(report),
                                   Text(movement),
                                 ])),
                       )),

@@ -27,6 +27,8 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
     private var attempts = 0
     private var notice = ""
     private var panel = false
+    private val pointerPrefs = activity.getSharedPreferences("desktop_pointer", 0)
+    private var lastDevice: Int? = null
     private val escape = Runnable { release("Esc") }
     private val active get() = pointer != null || keyboard
 
@@ -41,7 +43,19 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
                     result.success(RemotePlaybackService.state(activity))
                     return@setMethodCallHandler
                 }
-                "panel" -> panel = call.arguments == true
+                "pointerSettings" -> {
+                    val speed = call.argument<Number>("speed")?.toFloat() ?: 1f
+                    pointerPrefs.edit()
+                        .putFloat("speed", speed.coerceIn(0.25f, 5f))
+                        .putBoolean("accelerate", call.argument<Boolean>("accelerate") == true)
+                        .apply()
+                    result.success(null)
+                    return@setMethodCallHandler
+                }
+                "panel" -> {
+                    panel = call.arguments == true
+                    lastDevice = null
+                }
                 "release" -> release()
                 "mouse" -> mouse(call.arguments == true)
                 "keyboard" -> keyboard(call.arguments == true)
@@ -52,6 +66,8 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
     }
 
     private fun state() = mapOf(
+        "speed" to pointerPrefs.getFloat("speed", 1f).toDouble(),
+        "accelerate" to pointerPrefs.getBoolean("accelerate", false),
         "sdk" to Build.VERSION.SDK_INT, "focus" to activity.hasWindowFocus(),
         "api" to (setter != null && getter != null),
         "permission" to (activity.checkCallingOrSelfPermission(permission) == 0),
@@ -110,6 +126,7 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
             return
         }
         pointer = view
+        lastDevice = null
         view.setOnCapturedPointerListener { _, e ->
             var dx = 0f
             var dy = 0f
@@ -125,8 +142,13 @@ class DesktopCapture(private val activity: MainActivity, private val channel: Me
                 }
             }
             val buttons = if (e.actionMasked == MotionEvent.ACTION_CANCEL) 0 else e.buttonState
+            if (panel && lastDevice != e.deviceId) {
+                lastDevice = e.deviceId
+                channel.invokeMethod("pointerDevice", e.device?.name ?: "裝置 #${e.deviceId}")
+            }
             channel.invokeMethod("pointer", listOf(dx, dy, buttons,
-                e.getAxisValue(MotionEvent.AXIS_VSCROLL), e.getAxisValue(MotionEvent.AXIS_HSCROLL)))
+                e.getAxisValue(MotionEvent.AXIS_VSCROLL), e.getAxisValue(MotionEvent.AXIS_HSCROLL),
+                e.eventTime, e.deviceId))
             true
         }
         view.requestPointerCapture()
